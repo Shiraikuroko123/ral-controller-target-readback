@@ -1,0 +1,84 @@
+\section{Certifying a rewrite from incomplete telemetry}
+\label{sec:guard}
+The receiver may pass the next Cartesian displacement intact or replace it by zero. The sender can copy the recorded displacement $d_0$ or send a proposed replacement $d_1$. Both obey the action limits. At this decision we hold the desired target $h$ fixed and ask whether a delivered replacement improves the write at every compatible origin.
+
+\subsection{Updating the set of possible origins}
+An exact synchronous read sets the origin box to a point. After sending $d$, propagate a box $B$ to the coordinatewise hull of $F(B,0)\cup F(B,d)$. If the previous origin lies in $B$, its next value lies in one of the two images, so induction gives containment. This hull may include combinations of coordinates that no history realizes. Because $F(B,0)=B$ inside the workspace, the hull cannot shrink between observations and its width is bounded by the workspace limits. A cycle-aligned acknowledgment of the actual applied displacement $e$ permits propagation by $F(B,e)$ alone. An exact read intersects the set with its observation.
+
+Coordinatewise monotonicity also gives containment when the receiver applies $\alpha d$ with $0\leq\alpha\leq1$. The guarantee about the current write depends separately on which displacement was applied. For example, away from clipping, take $b=0$, $h=1$, $d_0=3$ and $d_1=1$, all in mm. At full strength $d_1$ hits the target. At quarter strength $d_0$ ends $0.25$\,mm from the target and $d_1$ ends $0.75$\,mm away.
+
+\subsection{A seven-point test per axis}
+\textit{Proposition.} For coordinatewise clipping, a Cartesian origin box and the squared loss in~\eqref{eq:loss}, the worst loss increase
+\begin{equation}
+ D=\max_{b\in B}\{\ell(b,d_1)-\ell(b,d_0)\}
+ \label{eq:guard-excess}
+\end{equation}
+is the sum of one-dimensional maxima, each requiring at most seven evaluations. If $D<-\delta$, an intact rewrite improves the squared error at the actual origin by more than $\delta$. Suppression gives the same next target under either choice.
+
+\textit{Proof.} The loss adds over axes and each coordinate can attain its maximum independently in the product box. For axis $i$, let $x=b_i$ and $y_j(x)=\operatorname{clip}(x+d_{j,i},w_i^-,w_i^+)$, with workspace limits $w_i^-,w_i^+$. The axis contributes
+\begin{equation}
+ (y_1(x)-y_0(x))(y_1(x)+y_0(x)-2h_i).
+ \label{eq:guard-axis}
+\end{equation}
+Partition the interval at $w_i^--d_{j,i},w_i^+-d_{j,i}$ for $j=0,1$. Between breakpoints each $y_j$ has slope zero or one. Equal slopes give an affine or constant difference of losses. If only $y_1$ varies, the difference is convex and reaches its maximum at an endpoint. If only $y_0$ varies, the difference is concave with vertex $x=h_i-d_{0,i}$. Thus the two origin endpoints, up to four interior breakpoints and this one vertex suffice. Containment bounds the realized increase by $D$. \hfill$\square$
+
+The archived implementation also evaluates $h_i-d_{1,i}$, a redundant candidate that leaves the maximum unchanged. In simulation we used $\delta=10^{-12}\,\mathrm{m}^2$.
+
+\subsection{Closed-loop Sawyer evaluation}
+We used the scripted Meta-World 3.1.1 Sawyer experts with MuJoCo 3.3.0 on 12 layouts per task (seeds 65200--65211)~\cite{yu2020metaworld,mclean2025metaworld}. Each 150-step demonstration was replayed from its original reset under four conditions. Clean replay changed no inputs. Zero suppressed five successive translations. Force applied $20$\,N to the hand along world $-y$ for three steps. Both combined those interventions. The two onset ticks were drawn from 8--65 and fixed across policies on each layout. The action limit was 10\,mm per axis per step. Each policy observed its own hand trajectory.
+
+The desired target was the demonstrated write plus half the difference between demonstrated and measured hand position. A point estimate accumulated sent displacements after workspace clipping and reset on a target read. When the copied write from this estimate missed $h$, the policy proposed the displacement from the estimate to $h$, clipped to the action limits. All three policies started with an exact read and could request two more. The event policy requested a read after two successive hand errors above 5\,mm, with at least ten steps between requests. The guard used this same rule and copied $d_0$ when the proposal failed the test. The scheduled policy checked the same two-step error threshold only at steps 50 and 100.
+
+\begin{table*}[t]
+\centering
+\caption{Sawyer replay across all 12 task--condition pairs. Each row has 12 paired layouts and all three policies succeeded on 12/12 at step 150. The first four numeric columns give event / guarded event / scheduled results in that order. Reads exclude initialization. Distances are means of the per-episode hand RMS, maximum hand deviation and stored-target RMS against the matched demonstration (mm). The last column counts guarded proposals / admissions / intact admissions.}
+\label{tab:sawyer-guard}
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrr@{}}\toprule
+Task & Condition & Reads & Hand RMS (mm) & Hand peak (mm) & Target RMS (mm) & Guard edits\\\midrule
+Push & Clean & 0/0/0 & 0.00/0.00/0.00 & 0.00/0.00/0.00 & 0.00/0.00/0.00 & 0/0/0\\
+ & Zero & 21/24/10 & 5.41/5.67/8.03 & 22.18/22.19/23.79 & 7.05/7.40/10.79 & 1400/121/109\\
+ & Force & 0/0/0 & 0.20/0.22/0.20 & 1.13/1.25/1.13 & 0.09/0.00/0.09 & 1367/0/0\\
+ & Both & 22/23/10 & 5.40/5.66/8.04 & 22.17/22.18/23.79 & 7.03/7.43/10.80 & 1507/119/107\\
+\midrule
+Pick-place & Clean & 0/0/0 & 0.00/0.00/0.00 & 0.00/0.00/0.00 & 0.00/0.00/0.00 & 0/0/0\\
+ & Zero & 18/18/10 & 4.81/5.91/7.96 & 18.47/18.63/21.37 & 6.69/8.25/10.04 & 1377/93/86\\
+ & Force & 0/0/0 & 0.14/0.16/0.14 & 0.88/0.94/0.88 & 0.05/0.03/0.05 & 1267/3/3\\
+ & Both & 18/18/10 & 4.83/5.89/7.97 & 18.49/18.62/21.38 & 6.69/8.22/10.04 & 1458/97/90\\
+\midrule
+Drawer & Clean & 0/0/0 & 0.00/0.00/0.00 & 0.00/0.00/0.00 & 0.00/0.00/0.00 & 0/0/0\\
+ & Zero & 18/21/11 & 5.34/5.90/8.83 & 20.77/20.92/24.07 & 7.08/7.61/10.39 & 1393/108/78\\
+ & Force & 0/0/0 & 0.16/0.22/0.16 & 0.94/1.04/0.94 & 0.09/0.05/0.09 & 1280/9/9\\
+ & Both & 18/21/11 & 5.35/5.91/8.84 & 20.79/20.95/24.18 & 7.08/7.61/10.38 & 1425/108/78\\
+\bottomrule
+\end{tabular}\endgroup
+\end{table*}
+
+Table~\ref{tab:sawyer-guard} reports all conditions. Of 12,474 proposed rewrites the guard admitted 658. The receiver suppressed 98 and delivered 560. For each delivered edit we evaluated both possible intact writes at the native pre-write origin and the same $h$. The largest observed loss difference was $-2.57\times10^{-11}\,\mathrm{m}^2$. The largest recorded violations of box containment and of the calculated loss bound were both zero.
+
+For each episode with refusals the log retained the maximum loss increase among refused candidates, evaluated as if delivered at the actual origin. In 50 episodes this maximum was below $-\delta$, so all 5,458 refusals in those episodes would have improved their respective writes by more than $\delta$. In 36 other episodes the maximum exceeded $+\delta$, establishing at least one loss-increasing candidate in each. These are lower bounds among 11,816 refusals. In force-only trials the guard admitted 12 of 3,914 proposals. On the pushing task it rejected all 1,367 proposed changes, sent the demonstrated commands, and every translation reached the setter. The stored target therefore followed the demonstrated target exactly (target RMS 0.00\,mm), while the physical hand deviated from its demonstrated path (hand RMS 0.22\,mm). The unguarded event policy changed the stored target (0.09\,mm RMS from demonstration), and its hand tracked more closely (0.20\,mm RMS). The guard scores an individual write against the feedback target $h$, which includes the current hand residual.
+
+All policies succeeded in all 144 episodes. Event, guarded event and scheduled policies used 115, 125 and 62 additional reads. Their mean hand-path RMS errors were 2.64, 2.96 and 4.18\,mm. Relative to the event policy, guarding raised hand RMS on 100 paired episodes and lowered it on eight. The 36 clean pairs tied. The mean increases were 0.64\,mm with suppression alone, 0.04\,mm with force alone and 0.63\,mm with both. Thus the largest observed hand-tracking cost arose in the two conditions that included a suppressed command. The logged episode summaries leave the contribution of each individual refusal to subsequent tracking unresolved.
+
+\subsection{The same decisions with one execution bit}
+We repeated all 144 task--condition pairs with an additional receiver signal. At the start of step $t+1$, a reliable bit reports whether the receiver passed or suppressed the translation sent at $t$. A zero displacement still receives the channel's actual pass or suppress flag. Both policies update their estimate by replaying the indicated write from the previous origin. The guarded policy also intersects its two successor choices with this report. With a known initial target and this binary fault model, the resulting pre-write box is a singleton. Each branch receives 149 bits over 150 decisions. We retained the original event-triggered read rule and reported its optional reads separately. We used the original resets, demonstrations and perturbation onsets for these 288 additional rollouts.
+
+\begin{table}[t]\centering
+\caption{Sawyer event policies on the same 144 conditions. All four arms succeeded on 144/144. Reads are additional target queries. RMS measures hand-path error. Delivered counts certified edits that reached the setter.}
+\label{tab:ack}\small
+\begin{tabular}{@{}llrrr@{}}\toprule
+Record & Guard & Reads & RMS (mm) & Delivered\\\midrule
+Sent history & Off & 115 & 2.636 & ---\\
+Sent history & On & 125 & 2.961 & 560\\
+Execution bit & Off & 108 & 2.511 & ---\\
+Execution bit & On & 108 & 2.511 & 8,484\\\bottomrule
+\end{tabular}\end{table}
+
+The receipt-based estimate equaled the native pre-write target at every audited step. The guard admitted 8,769 of 12,473 proposals. The receiver suppressed 285 and applied 8,484. A proposal required a change above $10^{-12}$ in at least one normalized action coordinate. Admission separately required a decrease in squared target error exceeding $\delta=10^{-12}\,\mathrm{m}^2$. At the known origin, 36 refused proposals left this loss unchanged and the remaining 3,668 reduced it by less than $\delta$. The two receipt policies differed in mean hand RMS by less than $10^{-6}$\,mm (Table~\ref{tab:ack}). Adding receipts reduced mean hand RMS by 0.45\,mm for the guarded policy and by 0.13\,mm for the unguarded event policy.
+
+\subsection{A shorter deadline under sustained disturbance}
+To test the two no-receipt policies away from the original ceiling, we fixed eight new initialization seeds per task (26312401--26312408), a 100-step horizon and two conditions before collecting outcomes. We retained every layout. The clean condition passed every command. The stress condition suppressed translations at steps 20--34 and applied a $35$\,N force along world $-y$ at steps 35--40. Both policies replayed the first 100 commands from each demonstration with their original gain, decision threshold and read budget. The final native predicate at step 99 determined success. The conditions change the disturbance and deadline together relative to the original cohort.
+
+All 24 clean pairs succeeded without additional reads. Under stress, guarding rescued one push and lost no successes (12/24 versus 11/24, two-sided exact McNemar $p=1.0$). Task counts were 1/8 versus 0/8 for pushing, 3/8 for both on pick-and-place and 8/8 for both on drawer opening. Hand RMS increased in 23 of 24 pairs, including the rescued push (21.60 versus 21.39\,mm). Across all stressed layouts, mean hand RMS was 29.21\,mm with the guard and 27.69\,mm without it. The largest task-level difference was on pick-and-place (25.14 versus 20.76\,mm), where both policies completed the same three layouts. Both policies read on identical ticks in every pair. All first reads occurred during suppression at ticks 24--27. The second read followed ten ticks later, still during suppression on nine layouts, including the rescued push (ticks 24 and 34).
+
+Under stress the guard admitted 552 of 1,889 proposals. Of these, 344 reached the setter intact. Across those 344 writes the largest certified bound and largest realized loss increase were both $-5.01\times10^{-9}\,\mathrm{m}^2$. The largest recorded violations of origin containment and of the loss bound were zero. One terminal reversal provides little evidence about the frequency of rescues on other placements.

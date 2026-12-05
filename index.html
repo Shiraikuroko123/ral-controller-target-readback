@@ -10,7 +10,7 @@
       Zhangwei Chen
     </title>
     <meta
-      content="An independent robotics study of the fields and timestamps that identify a Cartesian controller target, with simulated replay, Franka software, and physical DROID logs."
+      content="Author revision dated 5 December 2026. The study tests Cartesian target reconstruction with simulated Sawyer replay, Franka controller software and physical DROID recordings."
       name="description"
     />
     <link
@@ -23,7 +23,7 @@
       property="og:title"
     />
     <meta
-      content="A robotics research manuscript by Zhangwei Chen. Explore the replay, delivered writes, and telemetry evidence."
+      content="Six-page author revision, 5 December 2026. Results from Sawyer replay, six Franka software traces and 25 physical DROID recordings."
       property="og:description"
     />
     <meta
@@ -69,16 +69,16 @@
         <section aria-labelledby="title" class="blueprint">
           <div class="drawing">
             <div class="identity">
-              <p class="drawing-id">Cartesian control / research manuscript</p>
+              <p class="drawing-id">Author revision · 5 December 2026</p>
               <h1 id="title">Replay<br /><em>telemetry.</em></h1>
               <p class="dek">Which command did the robot actually execute?</p>
               <a class="hero-paper" href="papers/ral/ral-manuscript.pdf"
-                >Read the paper <span aria-hidden="true">↗</span></a
+                >Read the six-page revision <span aria-hidden="true">↗</span></a
               >
             </div>
             <div class="scope">
               <div class="scope-head">
-                <span><i></i> Fetch / simulation</span
+                <span><i></i> Earlier Fetch replay</span
                 ><span>20 fps · 1080p</span>
               </div>
               <div class="viewer-media">
@@ -144,9 +144,9 @@
         </section>
 
         <p class="edition">
-          Native Gymnasium-Robotics replay · 1080p, 20 fps. Fetch uses the
-          measured hand as its command origin. These two illustrative layouts
-          come from the shared simulation study.
+          These Fetch clips come from an earlier Gymnasium-Robotics study that
+          used the measured hand as the command origin. The December revision
+          tests replay on a simulated Sawyer with a stored Cartesian target.
         </p>
         <section class="section" id="evidence">
           <div class="heading">
@@ -194,7 +194,18 @@
                 125 reads versus 115, and its mean hand-path error rose from
                 2.64 to 2.96 mm.
               </p>
-              <a class="text-link" href="papers/ral/read-value.tex"
+              <p>
+                When the receiver reported which translations it executed,
+                8,484 certified rewrites reached the controller. Mean hand-path
+                error was 2.51 mm with and without the guard.
+              </p>
+              <p>
+                In a 100-step stress test on 24 new layouts without receipts,
+                the guard rescued one push. Guarded replay succeeded on 12 of
+                24 layouts versus 11 of 24 without the guard. Mean hand-path
+                error was 29.21 and 27.69 mm, respectively.
+              </p>
+              <a class="text-link" href="papers/ral/guard.tex"
                 >Read the one-write guarantee ↗</a
               >
             </div>
@@ -244,6 +255,13 @@
                 acknowledgments reconstructed all 5,400 updates to numerical
                 precision.
               </p>
+              <p>
+                Delaying receipt information by 20 cycles left 2,689 of 5,400
+                sampled targets uncertain. Compatible equilibria were up to
+                4.88 mm apart. Even then, in 5,052 of 5,069 comparisons between
+                distinct inputs, the same input stayed closer to the chosen
+                midpoint after one update for every compatible equilibrium.
+              </p>
               <a
                 class="text-link"
                 href="papers/ral/figures/franka-filter-runs.csv"
@@ -280,8 +298,10 @@
               <p>
                 Within the same recorded row, the value of
                 <code>prev_command_successful</code> could differ between
-                observation time and action time. The 25 recordings contain
-                calculated Cartesian commands. None contains the native Franka
+                observation time and action time. The flags differed on 81 of
+                2,610 rows in the first cohort and 176 of 4,551 in the second.
+                All 25 recordings contain Cartesian actions. Only 22 include
+                the generated target position. None includes the native Franka
                 commanded-pose field.
               </p>
               <a class="text-link" href="papers/ral/telemetry.tex"
@@ -368,12 +388,13 @@
             Reconstructing Cartesian Controller Targets from Replay Telemetry
           </h3>
           <p class="lead">
-            Zhangwei Chen · Independent researcher · November 2026. Preprint
-            prepared for IEEE Robotics and Automation Letters.
+            Zhangwei Chen · Independent researcher. Public author revision
+            for IEEE Robotics and Automation Letters. Manuscript and source
+            updated <time datetime="2026-12-05">5 December 2026</time>.
           </p>
           <div class="resources">
             <a href="papers/ral/ral-manuscript.pdf"
-              >Read the manuscript <small>PDF · 6 pages ↗</small></a
+              >Read the author revision <small>PDF · 6 pages ↗</small></a
             ><a href="papers/ral/manuscript-source.zip"
               >Download source and figure inputs <small>ZIP ↓</small></a
             ><a href="papers/ral/verification.json"

@@ -1,9 +1,57 @@
-\section{Which Telemetry Identifies the Target?}
-\subsection{Inspecting the field at its producer}
-We examined two sets of physical demonstration logs to ask whether a replay program could identify the target accepted by the receiver. In 12 DROID recordings~\cite{droid2024}, the observation-time and action-time values of \texttt{prev\_command\_successful} differed on 81 of 2,610 non-skipped rows. A second set of 13 recordings from disjoint site--date pairs had 176 differences in 4,551 rows, including 105 in one recording. All 25 recordings stored calculated Cartesian commands. None included the Franka native commanded-pose field or rolling reception rate. In the archived Polymetis client, a change in desired torque sets the status flag.\footnote{\href{https://github.com/facebookresearch/fairo/blob/0a01a7fa7a7c65b2f9a3aebf5e79040940daf9d2/polymetis/polymetis/src/clients/franka_panda_client/franka_panda_client.cpp}{Polymetis Franka client, archived implementation.}} Reconstructing a target therefore requires the producer, timestamp and meaning of each field.
+\section{Reconstructing a receiver state from its records}
+\label{sec:telemetry}
+\subsection{What a status bit records in DROID}
+The DROID logger~\cite{droid2024} records the robot-state flag \path{prev_command_successful} alongside both the observation and the action. We paired these samples on rows with \path{skip_action} false. The first cohort contained 12 successful and unsuccessful recordings from six sites. We fixed the comparison before inspecting a second cohort of 13 successful recordings, one per site, from site--date pairs absent from the first. Table~\ref{tab:droid} shows the directions of disagreement. One RPL recording contributed 105 of the 176 disagreements in the second cohort. Rows within a recording share their command history.
 
-\subsection{Reading the application cycle of a software filter}
-To isolate the information provided by application time, we compiled the translational equilibrium filter from the Franka impedance example into a local cross-process harness.\footnote{\href{https://github.com/frankarobotics/franka_ros/blob/35e1f654426e04bc9f83b73af4ab68a3fb145c84/franka_example_controllers/src/cartesian_impedance_example_controller.cpp}{Franka Cartesian impedance example, pinned implementation.}} The client and controller communicated over local UDP. The controller processed callbacks every cycle or every ten cycles, with three repetitions per setting and 900 updates per run. Each observer used only messages received by the decision time. Across 5,400 updates, the application-cycle acknowledgments for all 120 commands arrived before the first affected target sample, allowing reconstruction to numerical precision. Across the three repetitions, using send time to infer application time gave target RMS errors of 0.074--0.144\,mm with callbacks every cycle and 0.585--0.791\,mm with callbacks every ten cycles (Fig.~\ref{fig:origin}b). Median round-trip times for requested targets ranged from 0.802 to 1.487\,ms across six runs. Adding the private equilibrium to 27 status messages per run cost 1,675--1,712 payload bytes with zero extra requests. Both the field and the acknowledgments were supplied by our harness.
+\begin{table}[t]\centering
+\caption{Paired flags on retained DROID rows. Arrows follow the recorded observation-to-action order.}
+\label{tab:droid}
+\begin{tabular}{lrrr}\toprule
+Recording cohort & Rows & False $\to$ true & True $\to$ false\\\midrule
+Initial (12 recordings) & 2,610 & 60 & 21\\
+Replication (13 recordings) & 4,551 & 146 & 30\\\bottomrule
+\end{tabular}\end{table}
 
-\subsection{When does a bit identify the applied input?}
-An execution acknowledgment can substitute for a target value if it identifies the applied displacement. On 24 fresh Sawyer layouts we sent either three execution bits or the stored target every three steps, with both packets arriving two steps later. For binary forwarding or substitution by zero, knowledge of the initial target, applied increments and workspace clip was sufficient. Both streams produced identical trajectories in all 96 paired conditions. When five accepted translations were subsequently attenuated to one quarter, the bits continued to report forwarding. Mean hand RMS then reached 10.126\,mm with execution bits, 5.149\,mm with targets and 6.679\,mm with empty packets. Each policy still completed all 48 attenuation trials. In 5,025 of 7,200 decisions under attenuation, interpreting a forwarded command as full execution caused the predicted origin box to exclude the true origin. These are correlated control steps from 24 layouts.
+The median interval between control starts within a recording ranged from 70 to 72\,ms. On retained rows, the median time from the end of the observation's robot-state read to control start ranged from 61 to 64\,ms (median across recordings, 63\,ms). These logger landmarks help explain why flags on the same row can differ. The action-side field has no per-command application timestamp that would identify the low-level cycle responsible for either value.
+
+In the archived Polymetis Panda client~\cite{polysrc}, the flag compares desired joint torques at successive low-level updates. Holding torque constant can therefore produce a false value. The deployed client versions are unknown. All 25 files store the Cartesian action and the previous controller latency. The generated target, recorded as \path{action/target_cartesian_position}, appears in 9/12 files in the first cohort and 13/13 in the second. None contains the native commanded pose or the rolling command-reception fraction under its documented Franka name. The observed flag transitions can thus be counted, while assigning any one transition to a particular Cartesian write would require a receiver record linking that command to its application cycle.
+
+\subsection{Point reconstruction with application-cycle receipts}
+A software receiver gives access to an internal target that the physical recordings do not expose. We compiled the translational update from the Franka Cartesian impedance example~\cite{frankasrc}. Let $p_k$ be its private equilibrium immediately before cycle $k$, $r_k$ the latest absolute equilibrium command applied by its callback, and $\beta=0.005$. Its update is
+\begin{equation}
+ p_{k+1}=(1-\beta)p_k+\beta r_k.\label{eq:filter}
+\end{equation}
+A local UDP client sent 20 identified commands at nominal 40\,ms spacing to a receiver attempting a 1\,kHz loop. We ran three 900-cycle repetitions per dispatcher, with command-sequence offsets of 0, 7 and 15\,ms. The dispatcher serviced incoming commands every cycle or every tenth cycle. The program recorded the true pre-update equilibrium in all 5,400 cycles. This setup exercises the extracted controller component and local transport.
+
+All four estimators knew the initial equilibrium and elapsed cycle boundaries. The send estimator assigns each command to the first boundary at or after transmission. The held estimator uses the latest received 30\,Hz equilibrium sample. The advanced-sample estimator propagates that same sample using send times. The receipt estimator propagates from the initial state and uses a command's actual application cycle when its reply has reached the client. All 120 replies arrived by the first sample affected by their command. Appending the private equilibrium to the existing 27 status messages added 1,675--1,712 payload bytes per run. Table~\ref{tab:filter-clock} reports the errors on the same six trajectories.
+
+\begin{table}[t]\centering
+\caption{Within-run RMS equilibrium error (mm). Each column spans the three repetitions at one callback schedule.}
+\label{tab:filter-clock}
+\begin{tabular}{@{}lrr@{}}\toprule
+Available record & Every cycle & Every 10 cycles \\\midrule
+Send time & 0.074--0.144 & 0.585--0.791 \\
+Last 30\,Hz sample, held & 1.686--1.730 & 1.616--1.750 \\
+Sample advanced with sends & 0.024--0.045 & 0.322--0.528 \\
+Application-cycle receipt & $<2.5\!\times\!10^{-12}$ & $<2.5\!\times\!10^{-12}$ \\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{An interval while a receipt is outstanding}
+We reanalyzed the six traces with each receipt revealed at its first observable cycle or 10 or 20 cycles later. This retrospective manipulation changes only the observer's information. It preserves the receiver trajectory and adds no physical packet loss. We supplied send times, received application receipts and an initial anchor, with no status samples or assumed bound on callback latency. Across these settings, at most one sent command lacked a receipt at any decision.
+
+Suppose a new command $r_1$ was sent by cycle $s$ while $r_0$ was active. Let $p_k^{(0)}$ be the estimate at $k\ge s$ if $r_0$ stayed active. If $r_1$ took effect at cycle $\tau\in[s,k]$, then repeated application of Eq.~\eqref{eq:filter} gives
+\begin{equation}
+ p_k(\tau)=p_k^{(0)}+[1-(1-\beta)^{k-\tau}](r_1-r_0).
+ \label{eq:delay}
+\end{equation}
+The endpoint $\tau=k$ also covers a pending command. Since the scalar coefficient decreases with $\tau$, the earliest and latest applications give the exact coordinatewise envelope of this information model. Its diagonal is the distance between the two feasible endpoints. A received cycle identifier resolves $\tau$ retrospectively and contracts the current envelope to a point. This derivation requires the specified held-input law, known gain and single outstanding command.
+
+Using a $10^{-9}$\,mm tolerance on box diameter, 289 of 5,400 original decision cycles had a nonzero envelope. The point estimate in Table~\ref{tab:filter-clock} was nevertheless accurate because no unreported application had yet affected the sampled target. Adding 10 and 20 cycles of receipt delay increased the respective counts to 1,489 and 2,689. The largest diagonal across all runs rose from 1.59 to 3.28 and 4.88\,mm (Fig.~\ref{fig:delay}). At every decision under all three schedules, each coordinate of the native equilibrium lay inside the box to $10^{-9}$\,mm. Each schedule reuses the same six traces.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=.96\textwidth]{figures/delay.pdf}
+\caption{Delayed disclosure of an application-cycle receipt on recorded software trajectories. Each marker represents one 900-cycle run. Horizontal offsets separate dispatchers and repetitions. Panel (a) counts cycles in which the sender's records support more than one equilibrium. Panel (b) measures the greatest distance between the earliest- and latest-application endpoints within each run.}\label{fig:delay}\end{figure*}
+
+The same uncertainty can be used at a command decision. Fix a desired next equilibrium $h$ and two absolute inputs $r_0,r_1$ that would apply immediately. In Eq.~\eqref{eq:filter}, subtracting the two squared next-target errors cancels the quadratic term in $p_k$. The gradient of the remaining affine difference is $2\beta(1-\beta)(r_1-r_0)$. Over a box its maximum is attained at the upper endpoint on each positive-gradient axis and the lower endpoint on each negative-gradient axis. Over the actual segment in Eq.~\eqref{eq:delay}, it suffices to compare its two endpoints.
+
+We retrospectively compared immediate application of the latest and preceding sent inputs. Their midpoint defined a reference available to the sender. A strict preference required one input to lower squared next-equilibrium error by more than $10^{-12}\,\mathrm{m}^2$ at both feasible endpoints. Of 5,400 cycles, 331 had identical inputs. The original and ten-cycle-delayed receipts certified all 5,069 distinct-input comparisons (2,396 latest and 2,673 preceding). With twenty added cycles, 5,052 of the same 5,069 comparisons were certified. The 17 unresolved comparisons occurred in four traces. Enumerating every admissible application cycle reproduced all decisions, and every certified preference held at the logged equilibrium. These counts describe hypothetical single updates toward the chosen midpoint on the six recorded trajectories.

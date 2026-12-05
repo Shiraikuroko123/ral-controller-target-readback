@@ -1,0 +1,30 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize]
+\definecolor{dInk}{HTML}{213745}\definecolor{dBlue}{HTML}{326692}\definecolor{dTeal}{HTML}{197565}
+\node[anchor=west,text=dInk,font=\footnotesize\bfseries] at (0,2.66) {One forwarded command, two possible writes};
+\node[anchor=west,inner sep=0pt,text=dInk] at (0.05,2.14) {Send $+6$ mm};
+\draw[->,dInk] (1.95,2.14) -- (2.45,2.14);
+\node[anchor=west,inner sep=3pt,rounded corners,fill=dBlue!12,text=dInk] at (2.48,2.14) {Forwarded};
+\draw[->,dInk] (4.18,2.16) -- (4.78,2.39);
+\draw[->,dInk] (4.18,2.12) -- (4.78,1.86);
+\node[anchor=west,inner sep=1pt,text=dInk] at (4.86,2.40) {Applied $+2$ mm};
+\node[anchor=west,inner sep=1pt,text=dInk] at (4.86,1.85) {Applied $+6$ mm};
+\draw[black!22] (0,1.52)--(7.8,1.52);
+\node[anchor=west,text=dInk,font=\footnotesize\bfseries] at (0,1.24) {At the next cycle, compare two commands};
+\foreach \x/\v in {2.1/2,3.35/4,4.6/6,5.85/8}{
+ \draw[black!55] (\x,.29)--(\x,.20);
+ \node[anchor=north,inner sep=2pt] at (\x,.18) {\v};}
+\draw[black!55] (1.7,.26)--(6.25,.26);
+\draw[dTeal,line width=1.2pt] (2.10,.37)--(4.60,.37);
+\draw[dTeal,dashed] (5.85,.29)--(5.85,1.01);
+\draw[dBlue,thick,->] (2.10,.88)--(3.35,.88);
+\draw[dBlue,thick,->] (4.60,.61)--(5.85,.61);
+\fill[dInk] (2.10,.88) circle(1.7pt);
+\fill[dInk] (4.60,.61) circle(1.7pt);
+\node[anchor=west,text=dTeal,inner sep=1pt] at (6.0,.83) {Goal};
+\node[anchor=west,text=dInk,inner sep=1pt] at (6.0,-.06) {mm};
+\end{tikzpicture}
+\caption{The segment spans the origin interval from 2 to 6\,mm. Each dot marks the target after a copied zero displacement. An arrow shows the next target under a $+2$\,mm rewrite. Both rewrites move closer to the goal at 8\,mm.}
+\label{fig:origin}
+\end{figure}

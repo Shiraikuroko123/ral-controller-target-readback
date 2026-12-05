@@ -1,41 +1,71 @@
-\documentclass[letterpaper, 10 pt, conference]{ieeeconf}
+\documentclass[letterpaper,10pt,conference]{ieeeconf}
 \IEEEoverridecommandlockouts
 \overrideIEEEmargins
 \usepackage[T1]{fontenc}
 \usepackage{times,amsmath,amssymb,graphicx,booktabs,cite,url}
+\usepackage{tikz}
 \usepackage[hidelinks,pdfauthor={},pdftitle={Reconstructing Cartesian Controller Targets from Replay Telemetry}]{hyperref}
 \ifdefined\pdfminorversion\pdfminorversion=5\fi
 \title{\LARGE\bf Reconstructing Cartesian Controller Targets\\ from Replay Telemetry}
 \author{\phantom{Anonymous Author}}
 \begin{document}
 \maketitle
-\thispagestyle{empty}
-\pagestyle{empty}
+\thispagestyle{empty}\pagestyle{empty}
+
 \begin{abstract}
-A replay program needs the target around which the controller will interpret its next displacement. A log of sent commands may leave that target ambiguous if the receiver suppresses, attenuates or delays an input. We give conditions under which a target sample or an application acknowledgment identifies the current command origin. When several origins remain possible, we test whether a proposed rewrite reduces squared target error for every origin in a bounding box. Across 36 simulated Sawyer layouts, the test admitted 658 of 12,474 candidate rewrites. All 560 that reached the controller reduced error on that write, although the guarded and unguarded policies completed the same 144 trials. In a software test of a Franka equilibrium filter, the acknowledged application cycles of 120 commands sufficed to reconstruct 5,400 updates to numerical precision. In two cohorts of physical DROID recordings, the stored command-status flag differed between observation and action sampling on 81 of 2,610 and 176 of 4,551 retained rows. These results specify what a replay interface must record before it can use a status flag to reconstruct a target or certify a change to the next command.
+A Cartesian replay program can know which commands it sent while remaining uncertain about the target stored by the receiver. We propagate compatible targets and test whether a proposed command improves the next write throughout that set. In two cohorts of physical DROID demonstrations, observation- and action-side status flags disagreed on 81 of 2,610 and 176 of 4,551 rows. In six Franka software runs, application-cycle receipts reconstructed 5,400 equilibrium samples to numerical precision. Delaying access by 20 cycles left 2,689 samples uncertain, with compatible equilibria up to 4.88\,mm apart. For a clipped displacement controller, the exact comparison requires at most seven evaluations per axis. In simulated Sawyer replay, all 560 certified rewrites delivered intact reduced squared target error. Guarded and unguarded policies each completed 144 of 144 episodes. Guarding increased mean hand-path error from 2.64 to 2.96\,mm. A one-bit execution receipt raised the number of certified delivered rewrites to 8,484, and both policies achieved 2.51\,mm hand-path error. Under stronger perturbations on 24 new layouts without receipts, guarding rescued one push while increasing mean hand-path error from 27.69 to 29.21\,mm.
 \end{abstract}
 \begin{keywords}Motion Control, Performance Evaluation and Benchmarking.\end{keywords}
 
 \section{Introduction}
-A replay program sends a Cartesian displacement at one control cycle. The receiver may apply it later, replace it with zero, or scale its magnitude. All three events leave the same entry in the sender's log. If the next displacement starts at the target stored by the receiver, the replay program needs to distinguish these histories before it can compute the next target. Knowing which cycle applied a command can resolve the ambiguity when the receiver's update law is known (Fig.~\ref{fig:origin}).
-\begin{figure}[t]
-\centering\includegraphics[width=\columnwidth]{figures/origin-readback.pdf}
-\caption{(a) A replay decision uses the information available before a write. A known origin can be used directly. If several origins remain, the program tests a candidate against all of them and checks the resulting write when delivered. (b) Each marker shows one software run of the Franka equilibrium filter. Inferring the application cycle from send time produced larger reconstruction errors when callbacks were serviced every ten cycles. Application-cycle acknowledgments gave errors below $10^{-6}$\,mm in both settings.}\label{fig:origin}
-\end{figure}
-Action definitions vary across robot datasets and can affect transfer~\cite{openx2024,aljalbout2024action}. ManiSkill2 distinguishes measured and desired command references when converting demonstrations~\cite{gu2023maniskill2}. MimicGen converts target poses into bounded actions~\cite{mimicgen2023}. These conversions depend on the reference used by the receiver. Even when the source convention is known, the destination may have applied a different sequence of inputs.
+A Cartesian controller may interpret ``move 10\,mm'' relative to its last written target. If an earlier command was delayed or scaled before reaching that target, the next displacement recorded in a demonstration can be replayed from the wrong position. A log may contain the submitted command, a success flag and a sampled hand pose. Whether those fields identify the receiver's stored target depends on where the flag was set and when the state was sampled.
 
-Reference governors and reactive trajectory adaptation address command constraints and feedback during execution~\cite{governor,vochten2021}. Event-triggered control and estimation relate communication to a control or estimation objective~\cite{tabuada,trimpe}. Input acknowledgments can inform a controller about losses~\cite{schenato}, and event-triggered communication has supported cooperative manipulation~\cite{cooperative}. These approaches motivate asking what the receiver actually acknowledges. A forwarded message can have a known cycle but an unknown magnitude. A target message can have a known value but arrive several control steps after sampling.
+Suppose a receiver reports that it forwarded a command before another stage scales the displacement. Two executions can then return the same flag and write different targets. At the next decision the sender may still know enough to choose between two candidate commands. Figure~\ref{fig:origin} illustrates such a choice on one axis.
 
-We trace the information needed for reconstruction from a physical log field to a controller update, then to a proposed change in the next command. We check field timing in DROID recordings and reconstruct a Franka software filter from data available at each decision. For ambiguous origins we derive a sufficient condition for a specific rewrite and check its delivered writes in closed-loop simulation. Paired replay trials establish how these write-level findings relate to hand motion and task completion. All manipulation outcomes are measured in simulation.
-\input{method}
-\input{read-value}
+Converting or generating demonstrations requires translating between the action conventions of the two controllers~\cite{gu2023maniskill2,mimicgen2023}. Action representations affect manipulation transfer~\cite{aljalbout2024action}, and simulation-based evaluation depends on matching real and simulated control behavior~\cite{li2025simpler}. Movement primitives encode demonstrations in an attractor system with an adjustable goal~\cite{ijspeert2013}. Online trajectory adaptation can preserve the shape of an end-effector path~\cite{vochten2021}. When either path is replayed through an incremental Cartesian interface, the next target also depends on the origin stored by the receiver.
+
+Set-membership estimators bound states compatible with uncertain inputs and measurements~\cite{schweppe,alamo2005}. Intermittent observations change estimation uncertainty~\cite{sinopoli2004}, and a delayed measurement can revise the estimate at an earlier instant~\cite{bars2002,berntorp2014}. On the command channel, acknowledgments identify which inputs reached the receiver~\cite{schenato}. Holding the last input and applying zero after a loss produce different dynamics~\cite{schenato2009}. Event-triggered estimation chooses when to communicate~\cite{trimpe}, while reference governors modify commands to enforce constraints~\cite{governor}. Here a receipt assigns an input to a past application cycle. While it is outstanding, we ask whether the sender can still certify which of two legal commands will write a target closer to the desired position.
+
+We follow this decision across three interfaces. Physical demonstration logs allow us to check what a recorded status bit measures. An instrumented software receiver lets us test point and interval reconstructions against its private equilibrium at every cycle. A simulated manipulation controller lets us compare candidate writes at the true stored origin and measure the ensuing hand paths.
+\input{origin-figure}
+
+\section{From telemetry to compatible targets}
+Let $b_t$ denote the stored Cartesian target immediately before cycle $t$, and let $d_t$ denote the translation the sender submits in meters. The receiver applies $u_t$, which may differ from $d_t$. For a controller that accumulates Cartesian displacements, the update is
+\begin{equation}
+ b_{t+1}=F(b_t,u_t),\qquad F(b,u)=C(b+u).
+ \label{eq:setter}
+\end{equation}
+Here $C$ clips each axis to its workspace limits. The sender also respects the per-axis displacement limits. A controller referenced to the measured hand has a different origin. A receiver with internal filtering requires its own update law and initial filter state, as in the software experiment below.
+
+\subsection{What can be reconstructed at decision time?}
+At cycle $t$, consider all histories consistent with a known initial state, the receiver model and the records available by that cycle. Let $\mathcal B_t$ be the set of final targets obtained by running those histories forward. The target is identified precisely when $\mathcal B_t$ has one element. A target read at sample cycle $\tau$ anchors $b_\tau$. To use it at a later decision, the replay program must account for the intervening updates. A receipt that identifies the applied increment and its cycle is sufficient for propagation from a known anchor. Other records can suffice as well. For example, clipping can send two different input histories to the same workspace boundary.
+
+Consider a receiver that either applies a known command or replaces it by zero. One bit distinguishes the two updates if it reports the receiver's choice and can be assigned to the correct cycle. If the receiver instead forwards a command and subsequently scales its amplitude, a forwarding bit is compatible with several updates. A timestamp is useful only together with a definition of the event being timed. A send timestamp locates the sender's request. An application timestamp locates the change in the receiver.
+
+\subsection{What is the next write compared against?}
+Let $h$ be the desired target at the next decision. In the Sawyer replay, the source demonstration provides the stored target and hand position at that instant. The policy offsets the demonstrated target by a term proportional to the difference between the demonstrated and measured hand positions. Once that decision has been reached, $h$ is held fixed when comparing two legal displacements $d_0$ and $d_1$. At a particular origin $b$, their squared target errors are evaluated with
+\begin{equation}
+ \ell(b,d)=\|F(b,d)-h\|_2^2 .
+ \label{eq:loss}
+\end{equation}
+When telemetry identifies the origin, the two losses can be evaluated directly. When it leaves an interval on each axis, a replay program can instead ask whether one command improves on the other throughout a box $B$ containing $\mathcal B_t$.
+
+\textit{Illustrative scalar example.} A receiver initially at zero reports that a $+6$\,mm input was forwarded. Suppose the record is compatible with either $+2$ or $+6$\,mm having reached the setter. For the next write, take $h=8$\,mm and compare copying a zero displacement with a $+2$\,mm rewrite. Both writes lie within the workspace. At the two possible origins the squared error falls from 36 to 16 and from 4 to 0\,mm$^2$, respectively. Even allowing every origin between 2 and 6\,mm, the smallest reduction is 4\,mm$^2$. Thus an unresolved target can still support a decision about a particular command.
+
 \input{telemetry}
-\input{protocol}
-\input{results}
-\input{discussion}
-\section*{Acknowledgment}
-OpenAI Codex assisted with experimental design, implementation and execution, literature checks, analysis, figure code and drafting throughout the article. The robot images in Figs.~\ref{fig:fetch} and~\ref{fig:sawyer} are native simulation renders.
+\input{guard}
 
+\section{Discussion and conclusion}
+The answer to a telemetry question depends on the receiver that produced the field. The DROID records expose a sampling distinction within a single recorded command-status variable. The equilibrium-filter experiment makes a stronger check possible because its initial state, accepted command values, update law and ground-truth sequence are available. A replay interface that exports a target should specify its coordinate frame, update law, and sampling cycle. An interface that exports input acknowledgments should also specify the applied displacement or the known outcomes between which the acknowledgment distinguishes.
+
+In the filter, a receipt resolves the application cycle and contracts the compatible set. For the clipped Sawyer setter, our box allows a hidden suppression at every cycle. Repeated motion can widen it even in force-only trials, where the receiver actually passes every command. The rejected edits include corrections that would have helped at the true origin. Reversing individual refusals could subsequently change the hand trajectory and later decisions. The recorded episode extrema bound the number of useful refusals but do not determine those later counterfactuals. Unknown gains or misassigned cycles require additional uncertainty terms. The exact coordinatewise calculation also relies on translations, separable workspace clipping and squared position error.
+
+A one-cycle execution receipt removed the origin ambiguity in the binary Sawyer channel. Guarded and unguarded replay then reached the same mean tracking error to the reported precision. At the shorter deadline with stronger disturbances, guard decisions changed one terminal outcome. The mean hand trajectory was less accurate with the guard in both no-receipt experiments. The certificate can establish whether a delivered edit improves a particular write. Evaluating task success requires following the subsequent contact and motion. A hardware test would need an independently measured sequence of native target writes synchronized with the sender's decisions. The physical logs support the field audit, and the manipulation outcomes come from simulation.
+
+\section*{Acknowledgment}
+OpenAI Codex assisted with literature checks and drafting of the abstract and Sections I--V, and with experimental design, code, analysis and figures for Sections II--IV, including the delayed-receipt reanalysis and paired rollout checks.
+
+\IEEEtriggeratref{2}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 \end{document}
