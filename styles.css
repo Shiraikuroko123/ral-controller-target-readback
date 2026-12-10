@@ -1428,3 +1428,43 @@ footer a:hover {
     gap: 4px;
   }
 }
+
+.figure-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  margin: 28px 0 36px;
+}
+.paper-figure {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.paper-figure a {
+  display: block;
+}
+.paper-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.paper-figure figcaption {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.paper-figure figcaption strong {
+  color: var(--ink);
+}
+@media (max-width: 780px) {
+  .figure-strip {
+    grid-template-columns: 1fr;
+  }
+}
